@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Evaluasi Kinerja GPK</title>
+
+    <!-- 1. Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- 2. React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+    <!-- 3. Recharts & PropTypes -->
+    <script src="https://unpkg.com/prop-types/prop-types.min.js"></script>
+    <script src="https://unpkg.com/recharts@2.10.3/umd/Recharts.js"></script>
+
+    <!-- 4. Data Source -->
+    <script src="data.js"></script>
+
+    <!-- 5. Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body {
+            background-color: #f8fafc;
+            font-family: sans-serif;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo } = React;
+        const { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ComposedChart, Line, Scatter } = Recharts;
+
+        // --- DEFINISI IKON (Sebagai Komponen Mandiri) ---
+        const IconBase = ({ d, ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                {d}
+            </svg>
+        );
+
+        const ShieldAlert = (props) => <IconBase d={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></>} {...props} />;
+        const Info = (props) => <IconBase d={<><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></>} {...props} />;
+        const FileText = (props) => <IconBase d={<><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></>} {...props} />;
+        const FileSpreadsheet = (props) => <IconBase d={<><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /><path d="M8 13h2" /><path d="M8 17h2" /><path d="M14 13h2" /><path d="M14 17h2" /></>} {...props} />;
+        const Users = (props) => <IconBase d={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>} {...props} />;
+        const TrendingUp = (props) => <IconBase d={<><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></>} {...props} />;
+        const AlertTriangle = (props) => <IconBase d={<><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></>} {...props} />;
+        const Award = (props) => <IconBase d={<><circle cx="12" cy="8" r="7" /><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" /></>} {...props} />;
+        const Activity = (props) => <IconBase d={<polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />} {...props} />;
+        const ThumbsUp = (props) => <IconBase d={<><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" /></>} {...props} />;
+        const MessageSquare = (props) => <IconBase d={<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />} {...props} />;
+        const Building2 = (props) => <IconBase d={<><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" /><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" /><path d="M10 6h4" /><path d="M10 10h4" /><path d="M10 14h4" /><path d="M10 18h4" /></>} {...props} />;
+        const Briefcase = (props) => <IconBase d={<><rect x="2" y="7" width="20" height="14" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></>} {...props} />;
+        const ChevronDown = (props) => <IconBase d={<polyline points="6 9 12 15 18 9" />} {...props} />;
+
+
+        // --- LOGIC & DATA ---
+
+        const getCategory = (score) => {
+            if (score >= 4.21) return { label: 'Sangat Baik', color: 'text-green-700 bg-green-100', code: 'A', hex: '#dcfce7', textHex: '#15803d' };
+            if (score >= 3.61) return { label: 'Baik', color: 'text-blue-700 bg-blue-100', code: 'B', hex: '#dbeafe', textHex: '#1d4ed8' };
+            if (score >= 3.01) return { label: 'Cukup', color: 'text-yellow-700 bg-yellow-100', code: 'C', hex: '#fef9c3', textHex: '#a16207' };
+            if (score >= 2.51) return { label: 'Kurang', color: 'text-orange-700 bg-orange-100', code: 'D', hex: '#ffedd5', textHex: '#c2410c' };
+            return { label: 'Kurang Efektif ⚠️', color: 'text-red-700 bg-red-100', code: 'E', hex: '#fee2e2', textHex: '#b91c1c' };
+        };
+
+        const getLowScoreStatus = (pct) => {
+            if (pct > 20) return { label: 'KINERJA BERMASALAH 🚨', color: 'text-red-600 font-bold', hex: '#fee2e2' };
+            if (pct > 10) return { label: 'PERLU PERBAIKAN ⚠️', color: 'text-orange-600 font-bold', hex: '#ffedd5' };
+            if (pct > 5) return { label: 'PERLU PERHATIAN', color: 'text-yellow-600 font-bold', hex: '#fef9c3' };
+            return { label: 'AMAN', color: 'text-green-600', hex: '#dcfce7' };
+        };
+
+
+
+        const INITIAL_DATA = GPK_DATA;
+
+
+        // --- HELPER FUNCTIONS ---
+
+        const calculateMeanIKT = (scores) => {
+            const values = Object.values(scores);
+            return values.reduce((a, b) => a + b, 0) / values.length;
+        };
+
+        const calculateMaxLowPct = (pcts) => {
+            return Math.max(...Object.values(pcts));
+        };
+
+        // --- COMPONENTS ---
+
+        const Card = ({ title, value, subtext, color = "bg-white", icon: Icon, alert }) => (
+            <div className={`${color} p-6 rounded-xl shadow-sm border ${alert ? 'border-red-400 ring-2 ring-red-100' : 'border-gray-100'} flex items-center space-x-4`}>
+                {Icon && <div className={`p-3 rounded-full ${alert ? 'bg-red-100 text-red-600' : 'bg-white/20 text-gray-700'}`}><Icon className="w-6 h-6" /></div>}
+                <div>
+                    <p className={`text-sm font-medium uppercase ${alert ? 'text-red-700' : 'text-gray-500'}`}>{title}</p>
+                    <h3 className={`text-2xl font-bold ${alert ? 'text-red-900' : 'text-gray-800'}`}>{value}</h3>
+                    {subtext && <p className={`text-xs mt-1 ${alert ? 'text-red-600' : 'text-gray-500'}`}>{subtext}</p>}
+                </div>
+            </div>
+        );
+
+        // Double Bar Chart for IKT vs Low Pct
+        const CriticalDoubleChart = ({ iktData, lowData }) => {
+            const chartData = Object.keys(INDICATOR_LABELS).map(key => ({
+                name: key,
+                full: INDICATOR_LABELS[key],
+                ikt: iktData[key],
+                low: lowData ? lowData[key] : 0
+            }));
+
+            return (
+                <div className="h-96 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <ComposedChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 80 }}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                            <XAxis dataKey="name" angle={-45} textAnchor="end" interval={0} height={80} tick={{ fontSize: 10 }} />
+
+                            {/* Left Axis for IKT Score (0-5) */}
+                            <YAxis yAxisId="left" domain={[0, 5]} label={{ value: 'Skor IKT (0-5)', angle: -90, position: 'insideLeft', fontSize: 10 }} />
+
+                            {/* Right Axis for % Low Score (0-100) */}
+                            <YAxis yAxisId="right" orientation="right" domain={[0, 100]} label={{ value: '% Nilai Rendah', angle: 90, position: 'insideRight', fontSize: 10, fill: '#ef4444' }} />
+
+                            <Tooltip content={({ active, payload, label }) => {
+                                if (active && payload && payload.length) {
+                                    return (
+                                        <div className="bg-white p-3 border shadow-lg rounded text-xs z-50">
+                                            <p className="font-bold mb-1">{INDICATOR_LABELS[label]}</p>
+                                            <p className="text-blue-700">Skor IKT: <b>{payload[0].value.toFixed(2)}</b></p>
+                                            <p className="text-red-600">Responden Nilai 1-2: <b>{payload[1].value.toFixed(1)}%</b></p>
+                                            {payload[1].value > 10 && <p className="mt-1 text-red-600 font-bold bg-red-100 px-1 rounded text-[10px]">⚠️ PERLU PERHATIAN</p>}
+                                        </div>
+                                    );
+                                }
+                                return null;
+                            }} />
+                            <Legend verticalAlign="top" />
+
+                            <Bar yAxisId="left" dataKey="ikt" fill="#3b82f6" name="Skor IKT" barSize={20} radius={[4, 4, 0, 0]} />
+                            <Bar yAxisId="right" dataKey="low" fill="#ef4444" name="% Nilai Rendah (1-2)" barSize={10} radius={[4, 4, 0, 0]} />
+                        </ComposedChart>
+                    </ResponsiveContainer>
+                </div>
+            );
+        };
+
+        function GPKDashboard() {
+            const [data, setData] = useState(INITIAL_DATA);
+            const [selectedGPKId, setSelectedGPKId] = useState("ALL");
+            const [activeTab, setActiveTab] = useState('dashboard');
+
+            const selectedGPK = useMemo(() => {
+                if (selectedGPKId === 'ALL') return null;
+                return data.find(d => d.name === selectedGPKId);
+            }, [selectedGPKId, data]);
+
+            // Calculate unique low details here to use in title and table
+            const uniqueLowDetails = useMemo(() => {
+                if (!selectedGPK || !selectedGPK.low_details) return [];
+                const uniqueItems = [];
+                const seen = new Set();
+                selectedGPK.low_details.forEach(item => {
+                    const key = `${item.indicator}-${item.score}`;
+                    if (!seen.has(key)) {
+                        seen.add(key);
+                        uniqueItems.push(item);
+                    }
+                });
+                return uniqueItems;
+            }, [selectedGPK]);
+
+            // --- NATIONAL STATS CALCULATION ---
+            const nationalStats = useMemo(() => {
+                const totalRespondents = data.reduce((acc, curr) => acc + curr.respondents, 0);
+                const indicatorKeys = Object.keys(INDICATOR_LABELS);
+
+                // Aggregate weighted scores
+                const aggregatedIKT = {};
+                const aggregatedLowPct = {};
+
+                indicatorKeys.forEach(key => {
+                    let sumIKTProduct = 0;
+                    let sumLowPctProduct = 0;
+
+                    data.forEach(gpk => {
+                        sumIKTProduct += (gpk.scores_ikt[key] * gpk.respondents);
+                        sumLowPctProduct += (gpk.scores_low_pct[key] * gpk.respondents);
+                    });
+
+                    // Calculate weighted average
+                    aggregatedIKT[key] = totalRespondents > 0 ? (sumIKTProduct / totalRespondents) : 0;
+                    aggregatedLowPct[key] = totalRespondents > 0 ? (sumLowPctProduct / totalRespondents) : 0;
+                });
+
+                const overallIKT = Object.values(aggregatedIKT).reduce((a, b) => a + b, 0) / indicatorKeys.length;
+
+                // Sort indicators for Strengths/Weaknesses
+                const sortedIndicators = indicatorKeys.map(key => ({
+                    key,
+                    label: INDICATOR_LABELS[key],
+                    score: aggregatedIKT[key],
+                    lowPct: aggregatedLowPct[key]
+                })).sort((a, b) => b.score - a.score);
+
+                // Top GPKs
+                const topGPKs = [...data].map(gpk => ({
+                    name: gpk.name,
+                    score: calculateMeanIKT(gpk.scores_ikt),
+                    respondents: gpk.respondents
+                })).sort((a, b) => b.score - a.score).slice(0, 5);
+
+                return {
+                    totalRespondents,
+                    aggregatedIKT,
+                    aggregatedLowPct,
+                    overallIKT,
+                    sortedIndicators,
+                    topGPKs
+                };
+            }, [data]);
+
+
+            // Generate Narrative Logic
+            const generateNarrative = (gpk) => {
+                const meanIKT = calculateMeanIKT(gpk.scores_ikt);
+                const cat = getCategory(meanIKT);
+                const maxLow = calculateMaxLowPct(gpk.scores_low_pct);
+
+                // Get indicators with significant low scores (>10%)
+                const problematicIndicators = Object.entries(gpk.scores_low_pct)
+                    .filter(([_, val]) => val > 10)
+                    .sort(([, valA], [, valB]) => valB - valA) // Sort by highest low percentage
+                    .map(([key]) => key); // Get keys (e.g., Indikator_1)
+
+                let narrative = `Secara umum, kinerja ${gpk.name} berada pada kategori ${cat.label} dengan skor Indeks Kinerja Tertimbang (IKT) sebesar ${meanIKT.toFixed(2)}. `;
+
+                if (maxLow > 20) {
+                    narrative += `Namun demikian, terdapat indikator yang masuk dalam kategori KINERJA BERMASALAH (>20% nilai rendah), yang memerlukan perhatian segera. `;
+                } else if (maxLow > 10) {
+                    narrative += `Meskipun skor rata-rata baik, terdapat persentase nilai rendah (1-2) yang perlu perbaikan (>10%) pada beberapa aspek. `;
+                } else {
+                    narrative += `Analisis lanjutan menunjukkan tidak ada persentase nilai rendah yang signifikan (<5%), menandakan layanan yang diberikan sudah merata dan stabil. `;
+                }
+
+                // Add detailed recommendations for problematic indicators
+                if (problematicIndicators.length > 0) {
+                    narrative += "<br/><br/><strong>Rencana Tindak Lanjut Spesifik:</strong><ul>";
+                    problematicIndicators.slice(0, 5).forEach(key => {
+                        narrative += `<li><strong>${INDICATOR_LABELS[key]}:</strong> ${RECOMMENDED_ACTIONS[key] || "Lakukan evaluasi mendalam terkait hambatan layanan."}</li>`;
+                    });
+                    narrative += "</ul>";
+                }
+
+                return narrative;
+            };
+
+            const exportToWord = () => {
+                const title = selectedGPK ? `Laporan Evaluasi - ${selectedGPK.name}` : "Laporan Kinerja GPK - Tingkat Kabupaten";
+                let content = '';
+
+                if (selectedGPK) {
+                    // INDIVIDUAL REPORT
+                    const meanIKT = calculateMeanIKT(selectedGPK.scores_ikt);
+                    const cat = getCategory(meanIKT);
+
+                    // Build tables rows
+                    let tableRows = '';
+                    let rowNum = 0;
+                    Object.keys(INDICATOR_LABELS).forEach(key => {
+                        const score = selectedGPK.scores_ikt[key];
+                        const low = selectedGPK.scores_low_pct[key];
+                        const status = getLowScoreStatus(low);
+                        const rowBg = rowNum % 2 === 0 ? '#f0f9ff' : '#ffffff';
+                        rowNum++;
+                        tableRows += `
+                <tr style="background-color:${rowBg};">
+                    <td style="padding:8px; border:1px solid #3b82f6;">${INDICATOR_LABELS[key]}</td>
+                    <td style="padding:8px; border:1px solid #3b82f6; text-align:center; font-weight:bold; color:#1e40af;">${score.toFixed(2)}</td>
+                    <td style="padding:8px; border:1px solid #3b82f6; text-align:center; color:${low > 10 ? '#dc2626' : '#059669'}; font-weight:${low > 10 ? 'bold' : 'normal'}; background-color:${low > 10 ? '#fee2e2' : '#f0fdf4'};">${low.toFixed(1)}%</td>
+                    <td style="padding:8px; border:1px solid #3b82f6; text-align:center; font-size:11px; font-weight:${low > 10 ? 'bold' : 'normal'};">${status.label}</td>
+                </tr>
+            `;
+                    });
+
+                    const uniqueSchools = [...new Set(selectedGPK.schools.map(s => s.trim().toUpperCase()).filter(s => s.length > 1 && s !== '-'))].join(', ');
+                    const uniqueRoles = [...new Set(selectedGPK.roles.map(r => r.trim().toUpperCase()).filter(r => r.length > 1 && r !== '-'))].join(', ');
+
+                    content = `
+            <h2 style="text-align:center; color:#2e1065; margin-bottom:20px; padding:10px; background-color:#e0e7ff; border:2px solid #3b82f6;">📊 RAPORT KINERJA GURU PENDAMPING KHUSUS</h2>
+            
+            <table style="width:100%; margin-bottom:20px; border-collapse:collapse; border:2px solid #3b82f6;">
+                <tr style="background-color:#dbeafe;">
+                    <td style="padding:10px; border:1px solid #3b82f6; width:25%;"><strong>Nama GPK:</strong></td>
+                    <td style="padding:10px; border:1px solid #3b82f6; width:25%;">${selectedGPK.name}</td>
+                    <td style="padding:10px; border:1px solid #3b82f6; width:25%;"><strong>Total Responden:</strong></td>
+                    <td style="padding:10px; border:1px solid #3b82f6; width:25%;">${selectedGPK.respondents}</td>
+                </tr>
+                <tr style="background-color:#f0f9ff;">
+                    <td style="padding:10px; border:1px solid #3b82f6;"><strong>Skor IKT Akhir:</strong></td>
+                    <td style="padding:10px; border:1px solid #3b82f6; font-size:16px; font-weight:bold; color:#1e40af;">${meanIKT.toFixed(2)}</td>
+                    <td style="padding:10px; border:1px solid #3b82f6;"><strong>Predikat Mutu:</strong></td>
+                    <td style="padding:10px; border:1px solid #3b82f6; font-weight:bold; color:#059669;">${cat.label}</td>
+                </tr>
+            </table>
+            
+            <h3 style="color:#ffffff; background-color:#1e40af; padding:8px; border-left:5px solid #3b82f6;">A. Ringkasan Evaluatif & Rekomendasi</h3>
+            <div style="text-align:justify; padding:10px; border:1px solid #ddd; background-color:#f9fafb; margin-bottom:15px;">${generateNarrative(selectedGPK)}</div>
+
+            <h3 style="color:#ffffff; background-color:#1e40af; padding:8px; border-left:5px solid #3b82f6;">B. Detail Capaian Indikator</h3>
+            <table style="width:100%; border-collapse:collapse; font-size:12px; border:2px solid #3b82f6; margin-bottom:20px;">
+                <tr style="background-color:#3b82f6; color:#ffffff;">
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:left;">Indikator Kinerja</th>
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:center; width:120px;">Skor IKT</th>
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:center; width:150px;">% Nilai Rendah (1-2)</th>
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:center; width:150px;">Status</th>
+                </tr>
+                ${tableRows}
+            </table>
+            
+            <h3 style="color:#ffffff; background-color:#1e40af; padding:8px; border-left:5px solid #3b82f6;">C. Data Responden</h3>
+            <table style="width:100%; border-collapse:collapse; margin-bottom:20px; border:2px solid #3b82f6;">
+                <tr style="background-color:#dbeafe;">
+                    <td style="padding:10px; border:1px solid #3b82f6; width:30%;"><strong>Asal Sekolah:</strong></td>
+                    <td style="padding:10px; border:1px solid #3b82f6;">${uniqueSchools || '-'}</td>
+                </tr>
+                <tr style="background-color:#f0f9ff;">
+                    <td style="padding:10px; border:1px solid #3b82f6;"><strong>Jabatan:</strong></td>
+                    <td style="padding:10px; border:1px solid #3b82f6;">${uniqueRoles || '-'}</td>
+                </tr>
+            </table>
+
+            <h3 style="color:#ffffff; background-color:#1e40af; padding:8px; border-left:5px solid #3b82f6;">D. Masukan & Saran</h3>
+            <div style="background-color:#f0fdf4; padding:15px; border:2px solid #10b981; margin-bottom:15px; border-radius:5px;">
+                <h4 style="color:#059669; margin-top:0;">✅ Apresiasi:</h4>
+                <ul style="margin:5px 0;">${selectedGPK.positive.length > 0 ? selectedGPK.positive.slice(0, 10).map(c => `<li style="margin-bottom:5px;">${c}</li>`).join('') : '<li>-</li>'}</ul>
+            </div>
+            <div style="background-color:#fef2f2; padding:15px; border:2px solid #ef4444; border-radius:5px;">
+                <h4 style="color:#dc2626; margin-top:0;">💡 Saran Perbaikan:</h4>
+                <ul style="margin:5px 0;">${selectedGPK.constructive.length > 0 ? selectedGPK.constructive.slice(0, 10).map(c => `<li style="margin-bottom:5px;">${c}</li>`).join('') : '<li>-</li>'}</ul>
+            </div>
+        `;
+                } else {
+                    // NATIONAL REPORT
+                    let tableRows = '';
+                    nationalStats.topGPKs.forEach((gpk, idx) => {
+                        const cat = getCategory(gpk.score);
+                        const rowBg = idx % 2 === 0 ? '#f0f9ff' : '#ffffff';
+                        tableRows += `<tr style="background-color:${rowBg};">
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center; font-weight:bold;">${idx + 1}</td>
+                <td style="border:1px solid #3b82f6; padding:8px;">${gpk.name}</td>
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center;">${gpk.respondents}</td>
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center; font-weight:bold; color:#1e40af;">${gpk.score.toFixed(2)}</td>
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center; font-weight:bold; color:#059669;">${cat.label}</td>
+             </tr>`;
+                    });
+
+                    let allRows = '';
+                    data.forEach((gpk, idx) => {
+                        const m = calculateMeanIKT(gpk.scores_ikt);
+                        const cat = getCategory(m);
+                        const rowBg = idx % 2 === 0 ? '#f0f9ff' : '#ffffff';
+                        allRows += `<tr style="background-color:${rowBg};">
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center; font-weight:bold;">${idx + 1}</td>
+                <td style="border:1px solid #3b82f6; padding:8px;">${gpk.name}</td>
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center; font-weight:bold; color:#1e40af;">${m.toFixed(2)}</td>
+            </tr>`;
+                    });
+
+                    content = `
+            <h2 style="text-align:center; color:#2e1065; margin-bottom:20px; padding:10px; background-color:#e0e7ff; border:2px solid #3b82f6;">📊 LAPORAN EVALUASI KINERJA GPK - TINGKAT KABUPATEN</h2>
+            
+            <table style="width:100%; margin-bottom:20px; border-collapse:collapse; border:2px solid #3b82f6;">
+                <tr style="background-color:#dbeafe;">
+                    <td style="padding:10px; border:1px solid #3b82f6; width:30%;"><strong>Total Responden:</strong></td>
+                    <td style="padding:10px; border:1px solid #3b82f6; font-size:16px; font-weight:bold; color:#1e40af;">${nationalStats.totalRespondents}</td>
+                </tr>
+                <tr style="background-color:#f0f9ff;">
+                    <td style="padding:10px; border:1px solid #3b82f6;"><strong>Rata-rata IKT Kabupaten:</strong></td>
+                    <td style="padding:10px; border:1px solid #3b82f6; font-size:16px; font-weight:bold; color:#059669;">${nationalStats.overallIKT.toFixed(2)} (${getCategory(nationalStats.overallIKT).label})</td>
+                </tr>
+            </table>
+            
+            <h3 style="color:#ffffff; background-color:#1e40af; padding:8px; border-left:5px solid #3b82f6;">🏆 5 Besar Kinerja Terbaik</h3>
+            <table style="width:100%; border-collapse:collapse; border:2px solid #3b82f6; margin-bottom:20px;">
+                <tr style="background-color:#3b82f6; color:#ffffff;">
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:center; width:50px;">No</th>
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:left;">Nama</th>
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:center; width:120px;">Responden</th>
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:center; width:120px;">Skor IKT</th>
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:center; width:150px;">Kategori</th>
+                </tr>
+                ${tableRows}
+            </table>
+
+            <h3 style="color:#ffffff; background-color:#1e40af; padding:8px; border-left:5px solid #3b82f6;">📋 Rekapitulasi Seluruh GPK</h3>
+            <table style="width:100%; border-collapse:collapse; border:2px solid #3b82f6;">
+                <tr style="background-color:#3b82f6; color:#ffffff;">
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:center; width:50px;">No</th>
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:left;">Nama GPK</th>
+                    <th style="padding:10px; border:1px solid #1e40af; text-align:center; width:150px;">Skor Akhir</th>
+                </tr>
+                ${allRows}
+            </table>
+        `;
+                }
+
+                const header = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>${title}</title><style>body{font-family:Arial,sans-serif;}</style></head><body>`;
+                const footer = "</body></html>";
+                const sourceHTML = header + content + footer;
+
+                const blob = new Blob([sourceHTML], { type: 'application/msword' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `${title}.doc`;
+                document.body.appendChild(link);
+                link.click();
+            };
+
+            const exportToExcel = () => {
+                const fileName = selectedGPK ? `Data_Kinerja_${selectedGPK.name}.xls` : "Data_Nasional_GPK.xls";
+                let tableContent = '';
+
+                if (selectedGPK) {
+                    let rows = '';
+                    let rowNum = 0;
+                    Object.keys(INDICATOR_LABELS).forEach(key => {
+                        const score = selectedGPK.scores_ikt[key];
+                        const low = selectedGPK.scores_low_pct[key];
+                        const status = getLowScoreStatus(low);
+                        const rowBg = rowNum % 2 === 0 ? '#dbeafe' : '#ffffff';
+                        rowNum++;
+                        rows += `<tr style="background-color:${rowBg};">
+                <td style="border:1px solid #3b82f6; padding:8px; vertical-align:middle;">${INDICATOR_LABELS[key]}</td>
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center; font-weight:bold; color:#1e40af; vertical-align:middle;">${score.toFixed(2)}</td>
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center; background-color:${low > 10 ? '#fee2e2' : '#f0fdf4'}; color:${low > 10 ? '#dc2626' : '#059669'}; font-weight:bold; vertical-align:middle;">${low.toFixed(1)}%</td>
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center; font-size:11px; vertical-align:middle;">${status.label}</td>
+             </tr>`;
+                    });
+
+                    const uniqueSchools = [...new Set(selectedGPK.schools.map(s => s.trim().toUpperCase()).filter(s => s.length > 1 && s !== '-'))].join('; ');
+                    const uniqueRoles = [...new Set(selectedGPK.roles.map(r => r.trim().toUpperCase()).filter(r => r.length > 1 && r !== '-'))].join('; ');
+                    const meanIKT = calculateMeanIKT(selectedGPK.scores_ikt);
+                    const cat = getCategory(meanIKT);
+
+                    tableContent = `
+            <table border="1" cellpadding="8" cellspacing="0" style="border-collapse:collapse; width:100%;">
+                <tr>
+                    <th colspan="4" style="background-color:#3b82f6; color:#ffffff; font-size:16px; padding:12px; text-align:center; vertical-align:middle;">📊 RAPORT INDIVIDU: ${selectedGPK.name}</th>
+                </tr>
+                <tr style="background-color:#dbeafe;">
+                    <td style="border:1px solid #3b82f6; width:25%; font-weight:bold; vertical-align:middle;">Nama GPK</td>
+                    <td style="border:1px solid #3b82f6; width:25%; vertical-align:middle;">${selectedGPK.name}</td>
+                    <td style="border:1px solid #3b82f6; width:25%; font-weight:bold; vertical-align:middle;">Total Responden</td>
+                    <td style="border:1px solid #3b82f6; width:25%; vertical-align:middle;">${selectedGPK.respondents}</td>
+                </tr>
+                <tr style="background-color:#f0f9ff;">
+                    <td style="border:1px solid #3b82f6; font-weight:bold; vertical-align:middle;">Skor IKT Akhir</td>
+                    <td style="border:1px solid #3b82f6; font-weight:bold; color:#1e40af; font-size:14px; vertical-align:middle;">${meanIKT.toFixed(2)}</td>
+                    <td style="border:1px solid #3b82f6; font-weight:bold; vertical-align:middle;">Predikat Mutu</td>
+                    <td style="border:1px solid #3b82f6; font-weight:bold; color:#059669; vertical-align:middle;">${cat.label}</td>
+                </tr>
+                <tr style="background-color:#dbeafe;">
+                    <td style="border:1px solid #3b82f6; font-weight:bold; vertical-align:middle;">Asal Sekolah</td>
+                    <td colspan="3" style="border:1px solid #3b82f6; vertical-align:middle;">${uniqueSchools}</td>
+                </tr>
+                <tr style="background-color:#f0f9ff;">
+                    <td style="border:1px solid #3b82f6; font-weight:bold; vertical-align:middle;">Jabatan</td>
+                    <td colspan="3" style="border:1px solid #3b82f6; vertical-align:middle;">${uniqueRoles}</td>
+                </tr>
+                <tr><td colspan="4" style="height:10px; border:none;"></td></tr>
+                <tr style="background-color:#1e40af; color:#ffffff;">
+                    <th colspan="4" style="padding:10px; text-align:left; font-size:14px; vertical-align:middle;">📋 DETAIL CAPAIAN INDIKATOR</th>
+                </tr>
+                <tr style="background-color:#3b82f6; color:#ffffff;">
+                    <th style="border:1px solid #1e40af; padding:8px; text-align:left; vertical-align:middle;">Indikator Kinerja</th>
+                    <th style="border:1px solid #1e40af; padding:8px; text-align:center; width:120px; vertical-align:middle;">Skor IKT</th>
+                    <th style="border:1px solid #1e40af; padding:8px; text-align:center; width:150px; vertical-align:middle;">% Nilai Rendah</th>
+                    <th style="border:1px solid #1e40af; padding:8px; text-align:center; width:150px; vertical-align:middle;">Status</th>
+                </tr>
+                ${rows}
+            </table>
+         `;
+                } else {
+                    let rows = '';
+                    let rowNum = 0;
+                    data.forEach(gpk => {
+                        const mean = calculateMeanIKT(gpk.scores_ikt);
+                        const cat = getCategory(mean);
+                        const schools = [...new Set(gpk.schools.map(s => s.trim().toUpperCase()).filter(s => s.length > 1 && s !== '-'))].join('; ');
+                        const rowBg = rowNum % 2 === 0 ? '#dbeafe' : '#ffffff';
+                        rowNum++;
+                        rows += `<tr style="background-color:${rowBg};">
+                <td style="border:1px solid #3b82f6; padding:8px; vertical-align:middle;">${gpk.name}</td>
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center; vertical-align:middle;">${gpk.respondents}</td>
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center; font-weight:bold; color:#1e40af; vertical-align:middle;">${mean.toFixed(2)}</td>
+                <td style="border:1px solid #3b82f6; padding:8px; text-align:center; font-weight:bold; color:#059669; vertical-align:middle;">${cat.label}</td>
+                <td style="border:1px solid #3b82f6; padding:8px; font-size:11px; vertical-align:middle;">${schools}</td>
+            </tr>`;
+                    });
+
+                    tableContent = `
+            <table border="1" cellpadding="8" cellspacing="0" style="border-collapse:collapse; width:100%;">
+                <tr>
+                    <th colspan="5" style="background-color:#3b82f6; color:#ffffff; font-size:16px; padding:12px; text-align:center; vertical-align:middle;">📊 REKAP DATA KABUPATEN - KINERJA GPK</th>
+                </tr>
+                <tr style="background-color:#3b82f6; color:#ffffff;">
+                    <th style="border:1px solid #1e40af; padding:8px; text-align:left; vertical-align:middle;">Nama GPK</th>
+                    <th style="border:1px solid #1e40af; padding:8px; text-align:center; width:120px; vertical-align:middle;">Jml Responden</th>
+                    <th style="border:1px solid #1e40af; padding:8px; text-align:center; width:120px; vertical-align:middle;">Skor IKT</th>
+                    <th style="border:1px solid #1e40af; padding:8px; text-align:center; width:150px; vertical-align:middle;">Kategori</th>
+                    <th style="border:1px solid #1e40af; padding:8px; text-align:left; vertical-align:middle;">Asal Sekolah Responden</th>
+                </tr>
+                ${rows}
+            </table>
+        `;
+                }
+
+                const template = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Data Kinerja</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><meta charset="utf-8"></head><body>${tableContent}</body></html>`;
+
+                const blob = new Blob([template], { type: 'application/vnd.ms-excel' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = fileName;
+                document.body.appendChild(link);
+                link.click();
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-50 font-sans text-gray-800 pb-20">
+                    {/* HEADER */}
+                    <header className="bg-indigo-900 text-white shadow-xl sticky top-0 z-50">
+                        <div className="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center">
+                            <div className="flex items-center space-x-3 mb-4 md:mb-0">
+                                <ShieldAlert className="w-8 h-8 text-yellow-400" />
+                                <div>
+                                    <h1 className="text-xl font-bold tracking-tight">Sistem Evaluasi Kinerja GPK</h1>
+                                    <p className="text-xs text-indigo-200">Berbasis Indeks Kinerja Tertimbang (IKT)</p>
+                                </div>
+                            </div>
+
+                            <div className="flex space-x-3">
+                                <div className="relative">
+                                    <select
+                                        value={selectedGPKId}
+                                        onChange={(e) => {
+                                            setSelectedGPKId(e.target.value);
+                                            setActiveTab(e.target.value === 'ALL' ? 'dashboard' : 'report');
+                                        }}
+                                        className="appearance-none bg-indigo-800 text-white pl-4 pr-10 py-2 rounded-lg border border-indigo-700 hover:bg-indigo-700 focus:outline-none cursor-pointer font-medium text-sm"
+                                    >
+                                        <option value="ALL">Data Kabupaten (Semua GPK)</option>
+                                        {data.map(d => <option key={d.name} value={d.name}>{d.name}</option>)}
+                                    </select>
+                                    <ChevronDown className="absolute right-3 top-3 w-4 h-4 pointer-events-none" />
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* MAIN CONTENT */}
+                    <main className="max-w-7xl mx-auto px-4 py-8">
+
+                        {/* INFO BANNER */}
+                        <div className="bg-blue-50 border-l-4 border-blue-600 p-4 mb-8 rounded shadow-sm">
+                            <div className="flex items-start mb-3">
+                                <Info className="w-5 h-5 text-blue-600 mr-3 mt-1 flex-shrink-0" />
+                                <div className="text-sm text-blue-800">
+                                    <p className="font-bold">Metode Penilaian Baru: IKT</p>
+                                    <p>Sistem kini menggunakan <b>Indeks Kinerja Tertimbang</b>. Nilai 1 & 2 "menghukum" skor lebih berat (bobot 0.3 & 0.5) dibanding sistem rata-rata biasa.</p>
+                                </div>
+                            </div>
+                            <div className="flex space-x-2">
+                                <button onClick={exportToWord} className="flex items-center px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition text-xs shadow">
+                                    <FileText className="w-4 h-4 mr-1" /> Unduh Word
+                                </button>
+                                <button onClick={exportToExcel} className="flex items-center px-3 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition text-xs shadow">
+                                    <FileSpreadsheet className="w-4 h-4 mr-1" /> Unduh Excel
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* DASHBOARD VIEW (NATIONAL SUMMARY) */}
+                        {activeTab === 'dashboard' && (
+                            <div className="space-y-8 animate-fade-in">
+
+                                {/* 1. Score Cards */}
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <Card
+                                        title="Total Responden"
+                                        value={nationalStats.totalRespondents}
+                                        icon={Users}
+                                        color="bg-white"
+                                        subtext="Dari seluruh sekolah"
+                                    />
+                                    <Card
+                                        title="Rata-rata IKT Kabupaten"
+                                        value={nationalStats.overallIKT.toFixed(2)}
+                                        icon={TrendingUp}
+                                        color="bg-white"
+                                        subtext={getCategory(nationalStats.overallIKT).label}
+                                    />
+                                    <Card
+                                        title="Indikator Bermasalah"
+                                        value={nationalStats.sortedIndicators.filter(i => i.lowPct > 5).length}
+                                        icon={AlertTriangle}
+                                        alert={true}
+                                        color="bg-red-50"
+                                        subtext="Indikator dengan >5% nilai rendah"
+                                    />
+                                    <Card
+                                        title="Jumlah GPK"
+                                        value={data.length}
+                                        subtext="Terekam dalam sistem"
+                                        icon={Award}
+                                        color="bg-blue-50"
+                                    />
+                                </div>
+
+                                {/* 2. Main Chart */}
+                                <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                                    <div className="flex justify-between items-center mb-6">
+                                        <div>
+                                            <h4 className="font-bold text-gray-800 text-lg flex items-center">
+                                                <Activity className="w-5 h-5 mr-2 text-indigo-600" />
+                                                Peta Kinerja Kabupaten vs Resiko
+                                            </h4>
+                                            <p className="text-sm text-gray-500">Rata-rata tertimbang seluruh GPK. Grafik ini menunjukkan kekuatan dan kelemahan sistemik.</p>
+                                        </div>
+                                    </div>
+                                    <CriticalDoubleChart iktData={nationalStats.aggregatedIKT} lowData={nationalStats.aggregatedLowPct} />
+                                </div>
+
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                    {/* 3. Top Performers */}
+                                    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                                        <h4 className="font-bold text-gray-800 mb-4 flex items-center"><Award className="w-5 h-5 mr-2 text-yellow-500" /> 5 Besar Kinerja GPK Terbaik</h4>
+                                        <div className="overflow-x-auto">
+                                            <table className="min-w-full text-sm">
+                                                <thead>
+                                                    <tr className="bg-gray-50 border-b">
+                                                        <th className="text-left py-2 px-3 font-semibold text-gray-600">Nama</th>
+                                                        <th className="text-right py-2 px-3 font-semibold text-gray-600">Responden</th>
+                                                        <th className="text-right py-2 px-3 font-semibold text-gray-600">Skor IKT</th>
+                                                        <th className="text-center py-2 px-3 font-semibold text-gray-600">Kategori</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {nationalStats.topGPKs.map((gpk, idx) => (
+                                                        <tr key={idx} className="border-b hover:bg-gray-50">
+                                                            <td className="py-2 px-3 font-medium text-gray-800">{gpk.name}</td>
+                                                            <td className="text-right py-2 px-3 text-gray-500">{gpk.respondents}</td>
+                                                            <td className="text-right py-2 px-3 font-bold text-blue-600">{gpk.score.toFixed(2)}</td>
+                                                            <td className="text-center py-2 px-3">
+                                                                <span className={`px-2 py-1 rounded-full text-xs font-bold ${getCategory(gpk.score).color}`}>
+                                                                    {getCategory(gpk.score).code}
+                                                                </span>
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    {/* 4. Strengths & Weaknesses */}
+                                    <div className="space-y-4">
+                                        <div className="bg-green-50 p-5 rounded-xl border border-green-100">
+                                            <h4 className="font-bold text-green-800 mb-3 flex items-center"><ThumbsUp className="w-4 h-4 mr-2" /> Indikator Terkuat (Kabupaten)</h4>
+                                            <ul className="space-y-2">
+                                                {nationalStats.sortedIndicators.slice(0, 3).map((item, idx) => (
+                                                    <li key={idx} className="flex justify-between text-sm bg-white p-2 rounded shadow-sm">
+                                                        <span className="text-gray-700">{item.label}</span>
+                                                        <span className="font-bold text-green-600">{item.score.toFixed(2)}</span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+
+                                        <div className="bg-red-50 p-5 rounded-xl border border-red-100">
+                                            <h4 className="font-bold text-red-800 mb-3 flex items-center"><AlertTriangle className="w-4 h-4 mr-2" /> Indikator Terlemah (Kabupaten)</h4>
+                                            <ul className="space-y-2">
+                                                {[...nationalStats.sortedIndicators]
+                                                    .reverse()
+                                                    .filter(item => item.key !== 'Indikator_14' && item.key !== 'Indikator_4') // Hide PPI and Strategy
+                                                    .slice(0, 3)
+                                                    .map((item, idx) => (
+                                                        <li key={idx} className="flex justify-between text-sm bg-white p-2 rounded shadow-sm">
+                                                            <span className="text-gray-700">{item.label}</span>
+                                                            <div className="text-right">
+                                                                <span className="font-bold text-red-600 block">{item.score.toFixed(2)}</span>
+                                                                <span className="text-xs text-red-400 block">{item.lowPct.toFixed(1)}% Nilai Rendah</span>
+                                                            </div>
+                                                        </li>
+                                                    ))}
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* INDIVIDUAL REPORT VIEW */}
+                        {activeTab === 'report' && selectedGPK && (
+                            <div className="space-y-6 animate-fade-in">
+                                {/* ... (Previous Individual Report content) ... */}
+                                <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col md:flex-row justify-between items-center">
+                                    {/* ... Profile ... */}
+                                    <div>
+                                        <h3 className="text-2xl font-bold text-gray-800">{selectedGPK.name}</h3>
+                                        <div className="flex items-center mt-2 space-x-4">
+                                            <span className="flex items-center text-sm text-gray-500"><Users className="w-4 h-4 mr-1" /> {selectedGPK.respondents} Responden</span>
+                                        </div>
+                                    </div>
+                                    <div className="text-right mt-4 md:mt-0 flex flex-col items-end">
+                                        <div className={`px-4 py-1 rounded-full text-sm font-bold border ${getCategory(calculateMeanIKT(selectedGPK.scores_ikt)).color}`}>
+                                            {getCategory(calculateMeanIKT(selectedGPK.scores_ikt)).label}
+                                        </div>
+                                        <div className="flex items-baseline mt-1">
+                                            <span className="text-sm text-gray-400 mr-2">Skor IKT:</span>
+                                            <span className="text-4xl font-bold text-gray-800">{calculateMeanIKT(selectedGPK.scores_ikt).toFixed(2)}</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* ... Chart ... */}
+                                <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                                    <div className="flex justify-between items-center mb-6">
+                                        <div>
+                                            <h4 className="font-bold text-gray-800 text-lg flex items-center">
+                                                <Activity className="w-5 h-5 mr-2 text-indigo-600" />
+                                                Analisis Kinerja vs Resiko
+                                            </h4>
+                                            <p className="text-sm text-gray-500">Membandingkan skor kinerja (Biru) dengan persentase ketidakpuasan/nilai rendah (Merah).</p>
+                                        </div>
+                                        <div className="flex space-x-4 text-xs font-bold">
+                                            <span className="flex items-center text-blue-600"><div className="w-3 h-3 bg-blue-500 mr-1 rounded-sm"></div> Skor IKT</span>
+                                            <span className="flex items-center text-red-600"><div className="w-3 h-3 bg-red-500 mr-1 rounded-sm"></div> % Nilai Rendah (Bahaya)</span>
+                                        </div>
+                                    </div>
+
+                                    <CriticalDoubleChart iktData={selectedGPK.scores_ikt} lowData={selectedGPK.scores_low_pct} />
+                                </div>
+
+                                {/* ... Narrative ... */}
+                                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                    <div className="lg:col-span-2 bg-indigo-50 p-6 rounded-xl border border-indigo-100 shadow-sm">
+                                        <h4 className="font-bold text-indigo-900 mb-3 flex items-center"><FileText className="w-5 h-5 mr-2" /> Kesimpulan Evaluatif (Auto-Generated)</h4>
+                                        <div className="text-indigo-800 leading-relaxed text-justify text-sm" dangerouslySetInnerHTML={{ __html: generateNarrative(selectedGPK) }} />
+                                    </div>
+
+                                    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                                        <h4 className="font-bold text-gray-800 mb-4">Status Indikator</h4>
+                                        <div className="space-y-3 max-h-60 overflow-y-auto pr-2">
+                                            {Object.entries(selectedGPK.scores_low_pct)
+                                                .sort(([, a], [, b]) => b - a)
+                                                .slice(0, 5)
+                                                .map(([key, pct]) => {
+                                                    const status = getLowScoreStatus(pct);
+                                                    return (
+                                                        <div key={key} className="flex justify-between items-center p-3 bg-gray-50 rounded border border-gray-100">
+                                                            <div className="w-2/3">
+                                                                <p className="text-xs font-bold text-gray-700 truncate">{INDICATOR_LABELS[key]}</p>
+                                                                <p className={`text-[10px] ${status.color}`}>{status.label}</p>
+                                                            </div>
+                                                            <div className="text-right">
+                                                                <p className="text-lg font-bold text-gray-800">{pct.toFixed(0)}%</p>
+                                                                <p className="text-[10px] text-gray-400">Nilai 1-2</p>
+                                                            </div>
+                                                        </div>
+                                                    )
+                                                })
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* ... Comments ... */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div className="bg-white p-6 rounded-xl shadow-sm border-t-4 border-green-500">
+                                        <h4 className="font-bold text-green-700 mb-4 flex items-center"><ThumbsUp className="w-5 h-5 mr-2" /> Apresiasi</h4>
+                                        {selectedGPK.positive && selectedGPK.positive.length > 0 ? (
+                                            <div className="space-y-3">
+                                                {selectedGPK.positive.slice(0, 10).map((comment, idx) => (
+                                                    <div key={idx} className="bg-green-50 p-3 rounded-lg text-sm text-gray-700 border border-green-100">"{comment}"</div>
+                                                ))}
+                                            </div>
+                                        ) : <p className="text-gray-400 italic text-sm">Tidak ada komentar positif.</p>}
+                                    </div>
+
+                                    <div className="bg-white p-6 rounded-xl shadow-sm border-t-4 border-red-500">
+                                        <h4 className="font-bold text-red-700 mb-4 flex items-center"><MessageSquare className="w-5 h-5 mr-2" /> Kritik & Saran</h4>
+                                        {selectedGPK.constructive && selectedGPK.constructive.length > 0 ? (
+                                            <div className="space-y-3">
+                                                {selectedGPK.constructive.slice(0, 10).map((comment, idx) => (
+                                                    <div key={idx} className="bg-red-50 p-3 rounded-lg text-sm text-gray-700 border border-red-100">"{comment}"</div>
+                                                ))}
+                                            </div>
+                                        ) : <p className="text-gray-400 italic text-sm">Tidak ada saran perbaikan.</p>}
+                                    </div>
+                                </div>
+
+                                {/* ... Detail Audit ... */}
+                                {uniqueLowDetails.length > 0 && (
+                                    <div className="bg-white p-6 rounded-xl shadow-sm border border-red-200 mt-6 animate-fade-in">
+                                        <h4 className="font-bold text-red-800 mb-4 flex items-center">
+                                            <AlertTriangle className="w-5 h-5 mr-2" />
+                                            Keseluruhan Nilai: Responden Nilai Rendah (1-2) pada Indikator Kunci ({selectedGPK.low_details.length} nilai)
+                                        </h4>
+                                        <div className="overflow-x-auto">
+                                            <table className="min-w-full text-sm border-collapse">
+                                                <thead>
+                                                    <tr className="bg-red-50 text-red-900 border-b border-red-200">
+                                                        <th className="py-3 px-4 text-left font-semibold w-1/4">Indikator</th>
+                                                        <th className="py-3 px-4 text-left font-semibold w-1/4">Pertanyaan Kuesioner</th>
+                                                        <th className="py-3 px-4 text-center font-semibold w-16">Nilai</th>
+                                                        <th className="py-3 px-4 text-left font-semibold w-1/3 text-blue-800">Rekomendasi Solusi</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {uniqueLowDetails.map((item, idx) => (
+                                                        <tr key={idx} className="border-b border-gray-100 hover:bg-gray-50">
+                                                            <td className="py-3 px-4 text-gray-800 font-medium align-top">{item.label}</td>
+                                                            <td className="py-3 px-4 text-gray-500 italic text-xs align-top">{QUESTION_TEXT[item.indicator]}</td>
+                                                            <td className="py-3 px-4 text-center align-top">
+                                                                <span className="inline-block px-2 py-1 bg-red-100 text-red-700 font-bold rounded-full text-xs">
+                                                                    {item.score}
+                                                                </span>
+                                                            </td>
+                                                            <td className="py-3 px-4 text-blue-700 font-medium text-xs align-top bg-blue-50/30">
+                                                                {RECOMMENDED_ACTIONS[item.indicator] || "Lakukan evaluasi mendalam terkait hambatan layanan."}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* ... Schools & Roles ... */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                                    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                                        <h4 className="font-bold text-gray-800 mb-4 flex items-center"><Building2 className="w-5 h-5 mr-2 text-indigo-600" /> Asal Sekolah Responden</h4>
+                                        <div className="flex flex-wrap gap-2">
+                                            {selectedGPK.schools && selectedGPK.schools.length > 0 ? (
+                                                [...new Set(selectedGPK.schools
+                                                    .map(s => s.trim().toUpperCase()) // Normalisasi nama
+                                                    .filter(s => s.length > 1 && s !== '-')
+                                                )].sort().map((school, idx) => (
+                                                    <span key={idx} className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full border border-gray-200">
+                                                        {school}
+                                                    </span>
+                                                ))
+                                            ) : (
+                                                <span className="text-gray-400 italic">Data sekolah tidak tersedia.</span>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                                        <h4 className="font-bold text-gray-800 mb-4 flex items-center"><Briefcase className="w-5 h-5 mr-2 text-blue-600" /> Jabatan Responden</h4>
+                                        <div className="flex flex-wrap gap-2">
+                                            {selectedGPK.roles && selectedGPK.roles.length > 0 ? (
+                                                [...new Set(selectedGPK.roles
+                                                    .map(r => r.trim().toUpperCase()) // Normalisasi nama
+                                                    .filter(r => r.length > 1 && r !== '-')
+                                                )].sort().map((role, idx) => (
+                                                    <span key={idx} className="px-3 py-1 bg-blue-50 text-blue-700 text-sm rounded-full border border-blue-100">
+                                                        {role}
+                                                    </span>
+                                                ))
+                                            ) : (
+                                                <span className="text-gray-400 italic">Data jabatan tidak tersedia.</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        )}
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<GPKDashboard />);
+    </script>
+</body>
+
+</html>
